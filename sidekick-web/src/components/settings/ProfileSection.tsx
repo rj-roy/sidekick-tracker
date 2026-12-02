@@ -1,9 +1,13 @@
 'use client';
 
 import { Check, ChevronDown, Upload } from 'lucide-react';
-import { ChangeEvent, useState } from 'react';
+import Image from 'next/image';
+import { useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import Badge from '../ui/Badge';
 import SettingsSection from '../ui/SettingsSection';
+import { settingsApi } from '@/lib/settings/settings.client';
+import type { UserProfile } from '@/types/settingsTypes';
 
 const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-caption';
 const INPUT =
@@ -12,41 +16,127 @@ const INPUT =
 const TIMEZONES = ['Asia/Dhaka (GMT+6)', 'UTC (GMT+0)', 'America/New_York (GMT-5)', 'Europe/London (GMT+1)', 'Asia/Tokyo (GMT+9)'];
 const LANGUAGES = ['English (US)', 'English (UK)', 'Deutsch', 'Français', '日本語'];
 
-export default function ProfileSection() {
-  const [form, setForm] = useState({
-    fullName: 'Jibon Roy',
-    email: 'jibon@example.com',
-    company: 'TrackMail Inc.',
-    jobTitle: 'Product Manager',
-    timezone: TIMEZONES[0],
-    language: LANGUAGES[0],
-  });
+type FormState = {
+  fullName: string;
+  email: string;
+  company: string;
+  jobTitle: string;
+  timezone: string;
+  language: string;
+  picture?: string | null;
+};
+
+const formFromProfile = (profile?: UserProfile): FormState => ({
+  fullName: profile?.name ?? '',
+  email: profile?.email ?? '',
+  company: profile?.company ?? '',
+  jobTitle: profile?.jobTitle ?? '',
+  timezone: profile?.timezone ?? TIMEZONES[0],
+  language: profile?.language ?? LANGUAGES[0],
+  picture: profile?.picture,
+});
+
+export default function ProfileSection({ initialProfile }: { initialProfile?: UserProfile }) {
+  const [savedProfile, setSavedProfile] = useState<UserProfile | undefined>(initialProfile);
+  const [form, setForm] = useState<FormState>(() => formFromProfile(initialProfile));
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const update =
-    (key: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    (key: keyof FormState) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) {
+      setStatus('error');
+      setMessage('Use a JPG, GIF, PNG, or WebP image.');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setStatus('error');
+      setMessage('Image must be 2MB or smaller.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((prev) => ({ ...prev, picture: String(reader.result) }));
+      setStatus('idle');
+      setMessage('');
+    };
+    reader.onerror = () => {
+      setStatus('error');
+      setMessage('Could not read that image.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCancel = () => {
+    setForm(formFromProfile(savedProfile));
+    setStatus('idle');
+    setMessage('');
+  };
+
+  const handleSave = async () => {
+    setStatus('saving');
+    setMessage('');
+
+    try {
+      const updated = await settingsApi.updateProfile({
+        name: form.fullName,
+        email: form.email,
+        company: form.company,
+        jobTitle: form.jobTitle,
+        timezone: form.timezone,
+        language: form.language,
+        picture: form.picture ?? null,
+      });
+
+      setSavedProfile(updated);
+      setForm(formFromProfile(updated));
+      setStatus('saved');
+      setMessage('Profile saved.');
+    } catch (error) {
+      setStatus('error');
+      setMessage(error instanceof Error ? error.message : 'Could not save profile.');
+    }
+  };
+
+  const avatar = typeof form.picture === 'string' ? form.picture : undefined;
+  const initial = (form.fullName || form.email || 'U').trim().charAt(0).toUpperCase();
 
   return (
     <SettingsSection
       id="profile"
       title="Profile"
       subtitle="Update your photo and personal details."
-      action={<Badge variant="indigo">ID: TM-88491</Badge>}
+      action={<Badge variant="indigo">ID: {savedProfile?.id ?? 'TM-88491'}</Badge>}
     >
       <div className="flex flex-wrap items-center gap-5">
         <div className="relative">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground ring-4 ring-muted">
-            J
-          </span>
+          {avatar ? (
+            <Image src={avatar} alt="Profile" width={56} height={56} unoptimized className="h-14 w-14 rounded-full object-cover ring-4 ring-muted" />
+          ) : (
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground ring-4 ring-muted">
+              {initial}
+            </span>
+          )}
           <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-surface bg-secondary" />
         </div>
         <div>
           <div className="flex items-center gap-4">
-            <button className="flex items-center gap-2 rounded-md bg-muted px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={handleFile} />
+            <button onClick={() => fileRef.current?.click()} className="flex items-center gap-2 rounded-md bg-muted px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
               <Upload className="h-4 w-4" />
               Upload new
             </button>
-            <button className="text-sm font-medium text-caption transition-colors hover:text-foreground">
+            <button onClick={() => setForm((prev) => ({ ...prev, picture: null }))} className="text-sm font-medium text-caption transition-colors hover:text-foreground">
               Remove
             </button>
           </div>
@@ -94,12 +184,21 @@ export default function ProfileSection() {
       </div>
 
       <div className="mt-8 flex items-center justify-end gap-4">
-        <button className="text-sm font-medium text-caption transition-colors hover:text-foreground">
+        {message && (
+          <p className={`mr-auto text-xs ${status === 'error' ? 'text-destructive' : 'text-caption'}`}>
+            {message}
+          </p>
+        )}
+        <button onClick={handleCancel} className="text-sm font-medium text-caption transition-colors hover:text-foreground">
           Cancel
         </button>
-        <button className="flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary">
+        <button
+          onClick={handleSave}
+          disabled={status === 'saving'}
+          className="flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary disabled:opacity-60"
+        >
           <Check className="h-4 w-4" />
-          Save Changes
+          {status === 'saving' ? 'Saving...' : 'Save Changes'}
         </button>
       </div>
     </SettingsSection>

@@ -4,6 +4,7 @@ import { env } from "../../config/env.js";
 import { ApiError } from "../../utils/error/ApiError.js";
 import { ensureDB } from "../../database/mongodb.js";
 import { normalizeEmail } from "../../utils/others/normalize-email.js";
+import type { PreferencesUpdate, ProfileUpdate } from "./user.types.js";
 
 const collection = async () => {
     const db = await ensureDB();
@@ -69,5 +70,61 @@ export const UserRepository = {
 
     async findById(id: ObjectId) {
         return await (await collection()).findOne({ _id: id });
+    },
+
+    async updateProfile(id: ObjectId, update: ProfileUpdate) {
+        const set: Record<string, unknown> = { updatedAt: new Date() };
+
+        for (const [key, value] of Object.entries(update)) {
+            if (value !== undefined) set[key] = value;
+        }
+
+        try {
+            return await (await collection()).findOneAndUpdate(
+                { _id: id },
+                { $set: set },
+                { returnDocument: "after" },
+            );
+        } catch (err) {
+            if (err instanceof MongoServerError && err.code === 11000) {
+                throw new ApiError(409, "Email is already in use", "EMAIL_IN_USE");
+            }
+            throw err;
+        }
+    },
+
+    async updatePreferences(id: ObjectId, update: PreferencesUpdate) {
+        const set: Record<string, unknown> = { updatedAt: new Date() };
+
+        for (const [key, value] of Object.entries(update.trackingPreferences ?? {})) {
+            if (value !== undefined) set[`trackingPreferences.${key}`] = value;
+        }
+
+        for (const [key, value] of Object.entries(update.notificationPreferences ?? {})) {
+            if (value !== undefined) set[`notificationPreferences.${key}`] = value;
+        }
+
+        return await (await collection()).findOneAndUpdate(
+            { _id: id },
+            { $set: set },
+            { returnDocument: "after" },
+        );
+    },
+
+    async deleteAccount(id: ObjectId): Promise<boolean> {
+        const db = await ensureDB();
+
+        const result = await db.collection(env.mongodb.collections.users).deleteOne({ _id: id });
+
+        if (result.deletedCount === 0) return false;
+
+        await Promise.all([
+            db.collection(env.mongodb.collections.sessions).deleteMany({ userId: id }),
+            db.collection(env.mongodb.collections.googleAccounts).deleteMany({ userId: id }),
+            db.collection(env.mongodb.collections.trackedEmails).deleteMany({ userId: id }),
+            db.collection(env.mongodb.collections.emailOpens).deleteMany({ userId: id }),
+        ]);
+
+        return true;
     },
 };

@@ -17,6 +17,7 @@ export type SecurityEvent =
   | "INVALID_ID_TOKEN"
   | "GOOGLE_ACCOUNT_CONNECTED"
   | "GOOGLE_ACCOUNT_DISCONNECTED"
+  | "GOOGLE_REVOKE_FAILED"
   | "TOKEN_REFRESH_FAILURE";
 
 const FORBIDDEN_KEYS = new Set(["token", "accessToken", "refreshToken", "id_token"]);

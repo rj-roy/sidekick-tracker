@@ -102,35 +102,35 @@ export const GoogleOAuthService = {
         return;
     },
 
-    //unused
-    // async revokeAccount(userId: ObjectId): Promise<void> {
-    //     const userAccount = await GoogleAccountRepository.findByUserId(userId);
+    async revokeAccount(userId: NonNullable<Request["userId"]>): Promise<void> {
+        const userAccount = await GoogleAccountRepository.findByUserId(userId);
 
-    //     if (userAccount?.encryptedTokens) {
-    //         let stored: StoredGoogleTokens | undefined;
-    //         try {
-    //             stored = JSON.parse(decrypt(userAccount.encryptedTokens)) as StoredGoogleTokens;
-    //         } catch {
-    //             stored = undefined;
-    //         }
+        if (userAccount?.encryptedTokens) {
+            let stored: StoredGoogleTokens | undefined;
+            try {
+                stored = JSON.parse(decrypt(userAccount.encryptedTokens)) as StoredGoogleTokens;
+            } catch {
+                stored = undefined;
+            }
 
-    //         const token = stored?.refreshToken ?? stored?.accessToken;
+            const token = stored?.refreshToken ?? stored?.accessToken;
 
-    //         if (token) {
-    //             try {
-    //                 await fetch(env.google.revokeUrl, {
-    //                     method: "POST",
-    //                     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    //                     body: new URLSearchParams({ token }),
-    //                 });
-    //             } catch {
-    //                 // Revocation is best-effort; the local record is removed regardless.
-    //             }
-    //         }
-    //     }
+            if (token) {
+                try {
+                    await fetch(env.google.revokeUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                        body: new URLSearchParams({ token }),
+                    });
+                } catch {
+                    logSecurityEvent("GOOGLE_REVOKE_FAILED", { userId: userId.toHexString() });
+                }
+            }
+        }
 
-    //     await GoogleAccountRepository.deleteByUserId(userId);
-    // },
+        await GoogleAccountRepository.deleteByUserId(userId);
+        logSecurityEvent("GOOGLE_ACCOUNT_DISCONNECTED", { userId: userId.toHexString() });
+    },
 
     //unused
     // async getValidAccessToken(userId: ObjectId): Promise<string> {

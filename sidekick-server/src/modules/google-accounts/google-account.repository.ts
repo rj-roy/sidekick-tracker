@@ -117,8 +117,7 @@ export const GoogleAccountRepository = {
     return await (await collection()).findOne({ userId });
   },
 
-  // //legally-unused
-  // async deleteByUserId(userId: ObjectId) {
-  //   await (await collection()).deleteOne({ userId });
-  // },
+  async deleteByUserId(userId: ObjectId) {
+    await (await collection()).deleteOne({ userId });
+  },
 };
