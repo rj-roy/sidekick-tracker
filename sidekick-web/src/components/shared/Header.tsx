@@ -80,9 +80,6 @@ export default function Header() {
                 <div className="font-medium text-headline leading-tight">
                   {session.data.user.name || "User"}
                 </div>
-                <div className="text-muted-foreground leading-tight text-xs">
-                  {session.data.user.email}
-                </div>
               </div>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -133,9 +130,6 @@ export default function Header() {
                 <div className="text-sm">
                   <div className="font-medium text-headline leading-tight">
                     {session.data.user.name || "User"}
-                  </div>
-                  <div className="text-muted-foreground leading-tight text-xs">
-                    {session.data.user.email}
                   </div>
                 </div>
               </div>
