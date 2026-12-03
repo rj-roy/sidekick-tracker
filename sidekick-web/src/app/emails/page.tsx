@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Mail, Trash2 } from "lucide-react";
 import Loading from "@/components/shared/Loading";
 import { useSession } from "@/lib/auth/auth.client";
 
@@ -61,6 +61,8 @@ export default function AllEmailsPage() {
   const session = useSession();
   const [emails, setEmails] = useState<TrackedEmail[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (session.isPending || !session.data) return;
@@ -83,6 +85,37 @@ export default function AllEmailsPage() {
     };
   }, [session]);
 
+  const deleteTrackedEmail = async (id: string, subject: string) => {
+    const confirmed = window.confirm(
+      `Delete "${subject}" and its Sidekick tracking history? This will not delete the email from Gmail.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(id);
+    setDeleteError(null);
+    try {
+      const response = await fetch(`/api/tracking/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message || "Could not delete the tracked email.");
+      }
+
+      setEmails((current) => current.filter((email) => email._id !== id));
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete the tracked email. Please try again.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   if (session.isPending) return <Loading />;
 
   if (!session.data) {
@@ -104,6 +137,7 @@ export default function AllEmailsPage() {
         : "–";
     const isOpened = e.opened === true || e.status === "opened";
     return {
+      id: e._id,
       subject: e.subject || "(no subject)",
       recipient,
       status: isOpened ? "Opened" : "Sent",
@@ -137,6 +171,14 @@ export default function AllEmailsPage() {
         </div>
 
         <div className="rounded-md border border-border bg-surface p-4 sm:p-6">
+          {deleteError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-md border border-destructive/30 bg-muted px-3 py-2 text-sm text-destructive"
+            >
+              {deleteError}
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -147,6 +189,7 @@ export default function AllEmailsPage() {
                     "STATUS",
                     "OPENED",
                     "DATE",
+                    "ACTIONS",
                   ].map((h) => (
                     <th
                       key={h}
@@ -160,20 +203,20 @@ export default function AllEmailsPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-caption">
+                    <td colSpan={6} className="py-6 text-center text-caption">
                       Loading...
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-caption">
+                    <td colSpan={6} className="py-6 text-center text-caption">
                       No tracked emails yet.
                     </td>
                   </tr>
                 ) : (
                   rows.map((row, index) => (
                     <tr
-                      key={index}
+                      key={row.id ?? index}
                       className="border-b border-border last:border-0 hover:bg-muted transition-colors"
                     >
                       <td className="py-3.5">
@@ -193,6 +236,26 @@ export default function AllEmailsPage() {
                       </td>
                       <td className="px-2 py-3.5 text-caption whitespace-nowrap">
                         {row.date}
+                      </td>
+                      <td className="px-2 py-3.5 text-right">
+                        {row.id && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (row.id) void deleteTrackedEmail(row.id, row.subject);
+                            }}
+                            disabled={deletingId === row.id}
+                            aria-label={`Delete tracked email: ${row.subject}`}
+                            title="Delete tracked email and tracking history"
+                            className="inline-flex items-center justify-center rounded-md border border-border p-2 text-caption transition-colors hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {deletingId === row.id ? (
+                              <LoaderCircle className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))

@@ -22,6 +22,29 @@ export const TrackingRepository = {
             .toArray();
     },
 
+    async deleteTrackedEmail(userId: ObjectId, trackedEmailId: ObjectId): Promise<boolean> {
+        const trackedEmailsCollection = await trackedEmails();
+        const emailOpensCollection = await emailOpens();
+        const trackedEmail = await trackedEmailsCollection.findOne(
+            { _id: trackedEmailId, userId },
+            { projection: { _id: 1 } },
+        );
+
+        if (!trackedEmail) return false;
+
+        await emailOpensCollection.deleteMany({
+            trackedEmailId,
+            userId,
+        });
+
+        const result = await trackedEmailsCollection.deleteOne({
+            _id: trackedEmailId,
+            userId,
+        });
+
+        return result.deletedCount > 0;
+    },
+
     async markTrackedEmailSent(
         uniqueToken: string,
         userId: ObjectId,

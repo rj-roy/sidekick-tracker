@@ -23,6 +23,7 @@ const navigation = [
   { id: "track-an-email", label: "Track an email" },
   { id: "understand-results", label: "Understand the results" },
   { id: "privacy", label: "Privacy & accuracy" },
+  { id: "manage-data", label: "Manage your data" },
   { id: "troubleshooting", label: "Troubleshooting" },
 ];
 
@@ -325,6 +326,47 @@ export default function DocumentationPage() {
                   detection.
                 </p>
               </div>
+            </div>
+          </section>
+
+          <section id="manage-data" className="scroll-mt-24">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-muted text-destructive">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <h2 className="text-xl font-semibold text-headline">
+                Manage your data
+              </h2>
+            </div>
+            <div className="rounded-md border border-border bg-surface p-5 sm:p-6">
+              <ul className="space-y-4 text-sm leading-6 text-caption">
+                <li>
+                  <strong className="text-headline">Delete one tracked email:</strong>{" "}
+                  on the Emails page, use the trash button for that row and
+                  confirm. Sidekick removes the tracking record and its open
+                  history. The original message in Gmail is not deleted.
+                </li>
+                <li>
+                  <strong className="text-headline">Disconnect Google:</strong>{" "}
+                  use Settings → Connected Accounts. You can also revoke access
+                  from your Google Account.
+                </li>
+                <li>
+                  <strong className="text-headline">Delete your account:</strong>{" "}
+                  use Settings → Danger Zone to remove your Sidekick account
+                  and associated tracking data.
+                </li>
+              </ul>
+              <p className="mt-5 border-t border-border pt-4 text-sm leading-6 text-caption">
+                Learn more in the{" "}
+                <Link
+                  href="/privacy-policy"
+                  className="font-medium text-link hover:underline"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </p>
             </div>
           </section>
 
