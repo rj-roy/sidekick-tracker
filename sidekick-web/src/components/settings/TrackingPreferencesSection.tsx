@@ -4,6 +4,8 @@ import { useState } from 'react';
 import Badge from '../ui/Badge';
 import SettingsSection from '../ui/SettingsSection';
 import ToggleRow from '../ui/ToggleRow';
+import { settingsApi } from '@/lib/settings/settings.client';
+import type { TrackingPreferences } from '@/types/settingsTypes';
 
 const ROWS = [
   { key: 'openTracking', title: 'Open tracking', description: 'Know when recipients open your emails with precise timestamping' },
@@ -15,16 +17,37 @@ const ROWS = [
 
 type Key = (typeof ROWS)[number]['key'];
 
-export default function TrackingPreferencesSection() {
-  const [prefs, setPrefs] = useState<Record<Key, boolean>>({
-    openTracking: true,
-    linkClickTracking: true,
-    replyDetection: true,
-    gmailBadge: false,
-    ignoreOwnOpens: true,
-  });
+const DEFAULT_PREFERENCES: TrackingPreferences = {
+  openTracking: true,
+  linkClickTracking: true,
+  replyDetection: true,
+  gmailBadge: false,
+  ignoreOwnOpens: true,
+};
 
-  const toggle = (key: Key) => (value: boolean) => setPrefs((p) => ({ ...p, [key]: value }));
+export default function TrackingPreferencesSection({
+  initialPreferences,
+}: {
+  initialPreferences?: TrackingPreferences;
+}) {
+  const [prefs, setPrefs] = useState<TrackingPreferences>(initialPreferences ?? DEFAULT_PREFERENCES);
+  const [error, setError] = useState('');
+
+  const toggle = (key: Key) => async (value: boolean) => {
+    const previous = prefs[key];
+    setPrefs((current) => ({ ...current, [key]: value }));
+    setError('');
+
+    try {
+      const updated = await settingsApi.updatePreferences({
+        trackingPreferences: { [key]: value } as Partial<TrackingPreferences>,
+      });
+      setPrefs(updated.trackingPreferences);
+    } catch (err) {
+      setPrefs((current) => ({ ...current, [key]: previous }));
+      setError(err instanceof Error ? err.message : 'Could not save tracking preferences.');
+    }
+  };
 
   return (
     <SettingsSection
@@ -33,6 +56,7 @@ export default function TrackingPreferencesSection() {
       subtitle="Customize default tracking rules for outbound emails."
       action={<Badge variant="teal">Precision 99.4%</Badge>}
     >
+      {error && <p className="mb-4 text-xs text-destructive">{error}</p>}
       <div className="space-y-6">
         {ROWS.map((row) => (
           <ToggleRow

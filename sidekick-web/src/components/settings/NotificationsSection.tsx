@@ -4,6 +4,8 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import SettingsSection from '../ui/SettingsSection';
 import ToggleRow from '../ui/ToggleRow';
+import { settingsApi } from '@/lib/settings/settings.client';
+import type { NotificationPreferences } from '@/types/settingsTypes';
 
 const ROWS = [
   { key: 'desktop', title: 'Desktop notifications', description: 'Get a native browser toast immediately when an email is opened' },
@@ -14,15 +16,36 @@ const ROWS = [
 
 type Key = (typeof ROWS)[number]['key'];
 
-export default function NotificationsSection() {
-  const [prefs, setPrefs] = useState<Record<Key, boolean>>({
-    desktop: true,
-    dailyDigest: false,
-    weeklyReport: true,
-    clickAlerts: true,
-  });
+const DEFAULT_PREFERENCES: NotificationPreferences = {
+  desktop: true,
+  dailyDigest: false,
+  weeklyReport: true,
+  clickAlerts: true,
+};
 
-  const toggle = (key: Key) => (value: boolean) => setPrefs((p) => ({ ...p, [key]: value }));
+export default function NotificationsSection({
+  initialPreferences,
+}: {
+  initialPreferences?: NotificationPreferences;
+}) {
+  const [prefs, setPrefs] = useState<NotificationPreferences>(initialPreferences ?? DEFAULT_PREFERENCES);
+  const [error, setError] = useState('');
+
+  const toggle = (key: Key) => async (value: boolean) => {
+    const previous = prefs[key];
+    setPrefs((current) => ({ ...current, [key]: value }));
+    setError('');
+
+    try {
+      const updated = await settingsApi.updatePreferences({
+        notificationPreferences: { [key]: value } as Partial<NotificationPreferences>,
+      });
+      setPrefs(updated.notificationPreferences);
+    } catch (err) {
+      setPrefs((current) => ({ ...current, [key]: previous }));
+      setError(err instanceof Error ? err.message : 'Could not save notification preferences.');
+    }
+  };
 
   return (
     <SettingsSection
@@ -31,6 +54,7 @@ export default function NotificationsSection() {
       subtitle="Select how and when you want to receive tracking updates."
       action={<SlidersHorizontal className="h-5 w-5 text-caption" />}
     >
+      {error && <p className="mb-4 text-xs text-destructive">{error}</p>}
       <div className="space-y-6">
         {ROWS.map((row) => (
           <ToggleRow

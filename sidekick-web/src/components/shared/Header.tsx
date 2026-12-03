@@ -40,14 +40,14 @@ export default function Header() {
         </Link>
 
         <button
-          className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors sm:hidden"
+          className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors md:hidden"
           onClick={() => setMobileOpen((v) => !v)}
           aria-label="Toggle navigation"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
 
-        <nav className="hidden items-center gap-1 sm:flex">
+        <nav className="hidden items-center gap-1 md:flex">
           {navItems.map((item) => {
             const active = pathname === item.href;
             return (
@@ -67,7 +67,7 @@ export default function Header() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 sm:flex">
+        <div className="hidden items-center gap-2 md:flex">
           <div className="mr-3">
             <ThemeSwitch />
           </div>
@@ -79,9 +79,6 @@ export default function Header() {
               <div className="text-sm">
                 <div className="font-medium text-headline leading-tight">
                   {session.data.user.name || "User"}
-                </div>
-                <div className="text-muted-foreground leading-tight text-xs">
-                  {session.data.user.email}
                 </div>
               </div>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -106,7 +103,7 @@ export default function Header() {
       </div>
 
       {mobileOpen && (
-        <div className="flex flex-col gap-1 border-t border-border py-3 sm:hidden">
+        <div className="flex flex-col gap-1 border-t border-border py-3 md:hidden">
           {navItems.map((item) => {
             const active = pathname === item.href;
             return (
@@ -133,9 +130,6 @@ export default function Header() {
                 <div className="text-sm">
                   <div className="font-medium text-headline leading-tight">
                     {session.data.user.name || "User"}
-                  </div>
-                  <div className="text-muted-foreground leading-tight text-xs">
-                    {session.data.user.email}
                   </div>
                 </div>
               </div>

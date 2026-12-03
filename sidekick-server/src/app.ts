@@ -3,6 +3,7 @@ import { env } from "./config/env.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
 import { authRouter } from "./modules/auth/index.js";
+import { userRouter } from "./modules/user/index.js";
 import { trackingRouter, publicTrackingRouter } from "./modules/tracking/index.js";
 import cookieParser from "cookie-parser";
 import { verifyClientReq } from "./middleware/verifyClientReq.js";
@@ -23,7 +24,7 @@ if (env.httpsEnforced) {
 }
 
 app.use(express.json({ 
-  limit: "10kb",
+  limit: "3mb",
   verify: (req, _res, buf) => {(req as any).rawBody = buf},
 }));
 
@@ -37,6 +38,7 @@ app.get("/api/health", async (_req, res) => {
 app.use("/pixel", publicTrackingRouter);
 app.use("/tracking", trackingRouter);
 app.use('/auth', authRouter);
+app.use('/users', userRouter);
 
 
 app.use(notFound);

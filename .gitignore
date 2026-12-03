@@ -4,9 +4,10 @@ dist/
 /secrets
 ./iui
 
-# Ignore all markdown files except README
+# Ignore all markdown files except README and AGENTS
 *.md
 !README.md
+!AGENTS.md
 
 # Ignore todo files
 todo.txt
