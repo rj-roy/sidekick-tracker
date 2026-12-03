@@ -5,6 +5,7 @@ import { TrackingService } from "./tracking.service.js";
 import { validateIp, validateUa } from "../../utils/user/verifyUserInfo.js";
 import { parseUa } from "../../utils/user/userInfo.js";
 import type { OpenContext } from "./tracking.types.js";
+import { ObjectId } from "mongodb";
 
 const PIXEL_GIF = Buffer.from(
     "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
@@ -41,6 +42,28 @@ export const TrackingController = {
         const emails = await TrackingService.getTrackedEmails(req.userId);
 
         return ApiResponse.success(res, "Tracked emails fetched", emails, 200);
+    },
+
+    async deleteTrackedEmail(req: Request, res: Response) {
+        if (!req.userId) {
+            throw new ApiError(401, "Authentication required", "SESSION_INVALID");
+        }
+
+        const id = req.params.id;
+        if (typeof id !== "string" || !ObjectId.isValid(id)) {
+            throw new ApiError(400, "Invalid tracked email ID", "TRACKING_ID_INVALID");
+        }
+
+        const deleted = await TrackingService.deleteTrackedEmail(
+            req.userId,
+            new ObjectId(id),
+        );
+
+        if (!deleted) {
+            throw new ApiError(404, "Tracked email not found", "TRACKING_NOT_FOUND");
+        }
+
+        return ApiResponse.success(res, "Tracked email and open history deleted");
     },
 
     async markSent(req: Request, res: Response) {

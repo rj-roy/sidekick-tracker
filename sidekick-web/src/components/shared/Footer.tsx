@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer className="mt-auto border-t border-border bg-surface px-4 py-5 sm:px-8">
@@ -7,17 +9,24 @@ export default function Footer() {
           analytics.
         </p>
         <div className="flex items-center gap-6">
-          {["System Status", "Privacy Policy", "Terms of Service"].map(
-            (link) => (
-              <a
-                key={link}
-                href="#"
-                className="text-xs text-caption hover:text-foreground transition-colors"
-              >
-                {link}
-              </a>
-            ),
-          )}
+          <a
+            href="#"
+            className="text-xs text-caption hover:text-foreground transition-colors"
+          >
+            System Status
+          </a>
+          <Link
+            href="/privacy-policy"
+            className="text-xs text-caption hover:text-foreground transition-colors"
+          >
+            Privacy Policy
+          </Link>
+          <Link
+            href="/terms-of-use"
+            className="text-xs text-caption hover:text-foreground transition-colors"
+          >
+            Terms of Service
+          </Link>
         </div>
       </div>
     </footer>

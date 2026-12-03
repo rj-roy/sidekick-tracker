@@ -12,6 +12,10 @@ export const TrackingService = {
         return await TrackingRepository.findTrackedEmailsByUserId(userId);
     },
 
+    async deleteTrackedEmail(userId: ObjectId, trackedEmailId: ObjectId) {
+        return await TrackingRepository.deleteTrackedEmail(userId, trackedEmailId);
+    },
+
     async markTrackedEmailSent(
         token: string,
         userId: ObjectId,

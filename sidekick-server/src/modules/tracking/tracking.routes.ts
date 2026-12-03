@@ -14,6 +14,14 @@ router.get(
     asyncHandler(TrackingController.get)
 );
 
+router.delete(
+    "/:id",
+    authenticator,
+    createRateLimit({ windowMs: 60_000, limit: 20, keyGenerator: userAwareKey }),
+    requireCsrf,
+    asyncHandler(TrackingController.deleteTrackedEmail),
+);
+
 // router.post(
 //     "/create",
 //     createRateLimit({ windowMs: 60_000, limit: 30, keyGenerator: userAwareKey }),
