@@ -18,6 +18,7 @@ export default defineConfig({
       "tabs",
       "activeTab",
       "scripting",
+      "declarativeNetRequest",
     ],
 
     optional_host_permissions: [

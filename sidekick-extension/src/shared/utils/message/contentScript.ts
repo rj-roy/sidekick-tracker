@@ -1,9 +1,15 @@
 const CONTENT_SCRIPT_URL = "/content-scripts/content.js";
+const MAIN_GUARD_SCRIPT_URL = "/content-scripts/gmail-guard.js";
 
 export const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const injectContentScript = async (tabId: number): Promise<boolean> => {
     try {
+        await browser.scripting.executeScript({
+            target: { tabId },
+            files: [MAIN_GUARD_SCRIPT_URL],
+            world: "MAIN",
+        });
         await browser.scripting.executeScript({
             target: { tabId },
             files: [CONTENT_SCRIPT_URL],
