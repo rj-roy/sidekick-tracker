@@ -85,18 +85,18 @@ export default function Header() {
             </div>
           ) : (
             <>
-              <Link
+              <a
                 href="/auth/google/login"
                 className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:no-underline"
               >
                 Sign in
-              </Link>
-              <Link
+              </a>
+              <a
                 href="/auth/google/login"
                 className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:no-underline bg-black dark:bg-white text-white dark:text-black"
               >
                 Sign Up
-              </Link>
+              </a>
             </>
           )}
         </div>
@@ -135,20 +135,20 @@ export default function Header() {
               </div>
             ) : (
               <>
-                <Link
+                <a
                   href="/auth/google/login"
                   onClick={() => setMobileOpen(false)}
                   className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:no-underline"
                 >
                   Sign in
-                </Link>
-                <Link
+                </a>
+                <a
                   href="/auth/google/login"
                   onClick={() => setMobileOpen(false)}
                   className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:no-underline bg-black text-white dark:bg-white dark:text-black"
                 >
                   Sign Up
-                </Link>
+                </a>
               </>
             )}
           </div>

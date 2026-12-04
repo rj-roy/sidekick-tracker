@@ -60,12 +60,22 @@ const toRecentEmails = (mailData: unknown): RecentEmail[] => {
   });
 };
 
-export default function TrackedMailsView({ onBack, mailData }: { onBack: () => void; mailData: unknown }) {
+export default function TrackedMailsView({
+  onBack,
+  mailData,
+  mailError,
+  onRetry,
+}: {
+  onBack: () => void;
+  mailData: unknown;
+  mailError?: string | null;
+  onRetry?: () => void;
+}) {
   const emails = toRecentEmails(mailData);
   const openedCount = emails.filter((email) => email.status === "Opened").length;
   const deliveredCount = emails.length;
 
-  const isLoading = !Array.isArray(mailData);
+  const isLoading = !mailError && !Array.isArray(mailData);
 
   return (
     <div className="w-[360px] bg-background rounded-md border border-border overflow-hidden flex flex-col text-foreground">
@@ -131,7 +141,20 @@ export default function TrackedMailsView({ onBack, mailData }: { onBack: () => v
             <span className="text-[11px] text-caption">{emails.length} tracked</span>
           </div>
 
-          {isLoading ? (
+          {mailError ? (
+            <div className="rounded-md border border-destructive/30 bg-muted p-3 text-center">
+              <p className="text-[12px] text-destructive">{mailError}</p>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-2 rounded-md border border-border bg-background px-3 py-1 text-[11px] font-medium text-foreground hover:bg-surface"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : isLoading ? (
             <p className="text-[12px] text-caption px-0.5">Loading tracked emails...</p>
           ) : emails.length === 0 ? (
             <p className="text-[12px] text-caption px-0.5">No tracked emails yet.</p>

@@ -40,22 +40,30 @@ export async function signedFetch<T>(
     .update(canonical)
     .digest("hex");
 
-  const res = await fetch(apiUrl(path), {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      "x-ts": ts,
-      "x-nonce": nonce,
-      "x-sig": sig,
-      "x-client-ua": ua,
-      "x-client-ip": ip,
-      ...(session ? { "x-session-token": session } : {}),
-      ...(csrf ? { "x-csrf-token": csrf } : {}),
-      ...opts.headers,
-    },
-    body: body || undefined,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "x-ts": ts,
+        "x-nonce": nonce,
+        "x-sig": sig,
+        "x-client-ua": ua,
+        "x-client-ip": ip,
+        ...(session ? { "x-session-token": session } : {}),
+        ...(csrf ? { "x-csrf-token": csrf } : {}),
+        ...opts.headers,
+      },
+      body: body || undefined,
+      cache: "no-store",
+    });
+  } catch {
+    return {
+      success: false,
+      message: "Service temporarily unavailable",
+    };
+  }
 
   const rotatedSession = res.headers.get("x-r-session-token");
   const rotatedCsrf = res.headers.get("x-r-csrf-token");

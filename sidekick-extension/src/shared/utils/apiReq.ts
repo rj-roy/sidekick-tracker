@@ -21,16 +21,24 @@ import { apiClientError } from "./apiClientError";
 export const apiReq = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const extensionId = browser.runtime.id;
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      "x-extension-id": extensionId,
-      "x-client-type": "extension",
-      ...(init?.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "x-extension-id": extensionId,
+        "x-client-type": "extension",
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new apiClientError(
+      0,
+      "Could not reach Sidekick. Check your internet connection and try again.",
+    );
+  }
 
   const body = (await res.json().catch(() => null)) as ApiRes<T> | null;
 

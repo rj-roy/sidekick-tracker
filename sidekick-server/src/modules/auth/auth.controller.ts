@@ -124,6 +124,15 @@ export const AuthController = {
                 const { token, sessionId } = await SessionService.createSession(user._id, userAgent, clientIp);
 
                 if (token && sessionId) {
+                    const previousSessionToken = req.get("x-session-token");
+                    if (
+                        typeof previousSessionToken === "string"
+                        && previousSessionToken.length >= 43
+                        && previousSessionToken !== token
+                    ) {
+                        await SessionService.revokeSession(previousSessionToken, "re-authenticated");
+                    }
+
                     logSecurityEvent("OAUTH_LOGIN_SUCCESS", { userId: user._id.toHexString(), sessionId });
                     data.sessionCookies = {
                         OG_L: token,

@@ -10,7 +10,10 @@ export async function GET(req: Request) {
     );
   }
 
-  const res = await signedFetch("/auth/get/session", req);
+  const res = await signedFetch("/auth/get/session", req, {
+    method: "GET",
+    redirectOnAuthError: false,
+  });
 
   return NextResponse.json(res, {
     status: res.success ? 201 : 401,

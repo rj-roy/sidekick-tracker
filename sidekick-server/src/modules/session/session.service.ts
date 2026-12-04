@@ -222,7 +222,17 @@ export const SessionService = {
     },
 
     async revokeSession(token: string, revokeReason: string): Promise<void> {
-        await SessionRepository.revokeSession(hash(token), revokeReason);
+        let currentHash: string | undefined = hash(token);
+
+        // Follow rotation pointers (capped to avoid cycles) so an in-flight
+        // rotated successor is also marked revoked in the database.
+        for (let depth = 0; depth < 5 && currentHash; depth++) {
+            const existing = await SessionRepository.findBySessionIdHash(currentHash);
+            if (!existing) break;
+
+            await SessionRepository.revokeSession(currentHash, revokeReason);
+            currentHash = existing.rotatedToHash;
+        }
     },
 
     async revokeAllForUser(userId: ObjectId, revokeReason: string): Promise<number> {

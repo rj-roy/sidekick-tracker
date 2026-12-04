@@ -19,7 +19,10 @@ export default function Login({ handleSignIn }: { handleSignIn: () => void }) {
         </p>
 
         <button
-          onClick={handleSignIn}
+          onClick={() => {
+            setSigningIn(true);
+            handleSignIn();
+          }}
           disabled={signingIn}
           className="mt-4 flex w-full items-center justify-center gap-2 btn-primary disabled:opacity-60"
         >

@@ -1,24 +1,28 @@
 import { signedFetch } from "@/lib/server/signedFetch";
-import { setCookie } from "@/lib/cookies";
+import { cookieOptions } from "@/lib/cookies";
 import { AuthRes } from "@/types/authTypes";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
-  const res = await signedFetch("/auth/google/login", req);
+  const res = await signedFetch("/auth/google/login", req, {
+    redirectOnAuthError: false,
+  });
 
-  const data = res.data as AuthRes;
+  const data = res.data as AuthRes | undefined;
 
-  if (!res.success) {
+  if (!res.success || !data?.url || !data?.states) {
+    const message = encodeURIComponent(res.message || "auth-error");
     return NextResponse.redirect(
-      new URL(`${process.env.CLIENT_BASE}/auth/error?message${res.message}`),
+      new URL(`${process.env.CLIENT_BASE}/auth/error?message=${message}`),
     );
   }
 
   const cookieMaxAge = 10 * 60;
+  const response = NextResponse.redirect(data.url);
 
-  Object.entries(data.states).forEach(async ([name, value]) => {
-    await setCookie(name, value, cookieMaxAge);
-  });
+  for (const [name, value] of Object.entries(data.states)) {
+    response.cookies.set(name, value, cookieOptions(cookieMaxAge));
+  }
 
-  return NextResponse.redirect(data?.url);
+  return response;
 }
