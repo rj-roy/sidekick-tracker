@@ -1,6 +1,17 @@
 import { signedFetch } from "@/lib/server/signedFetch";
-import { deleteCookie, getCookie, setCookie } from "@/lib/cookies";
+import { cookieOptions, getCookie } from "@/lib/cookies";
 import { NextResponse } from "next/server";
+
+const OAUTH_STATE_COOKIES = ["_ms__i", "o_bh_h"] as const;
+const SESSION_COOKIE_MAX_AGE_SECONDS = 604_800;
+
+const redirectWithClearedOAuthCookies = (targetUrl: string): NextResponse => {
+  const response = NextResponse.redirect(new URL(targetUrl));
+  for (const name of OAUTH_STATE_COOKIES) {
+    response.cookies.delete(name);
+  }
+  return response;
+};
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -8,19 +19,21 @@ export async function GET(req: Request) {
 
   if (error) {
     return NextResponse.redirect(
-      new URL(`${process.env.CLIENT_BASE}/auth/error?message=${error}`),
+      new URL(
+        `${process.env.CLIENT_BASE}/auth/error?message=${encodeURIComponent(error)}`,
+      ),
     );
   }
 
-  const cookieNames = ["_ms__i", "o_bh_h"];
-
   const cookieValues = Object.fromEntries(
     await Promise.all(
-      cookieNames.map(async (name) => [name, await getCookie(name)] as const),
+      OAUTH_STATE_COOKIES.map(
+        async (name) => [name, await getCookie(name)] as const,
+      ),
     ),
   );
 
-  if (cookieNames.some((name) => !cookieValues[name])) {
+  if (OAUTH_STATE_COOKIES.some((name) => !cookieValues[name])) {
     return NextResponse.redirect(
       new URL(
         `${process.env.CLIENT_BASE}/auth/error?message=Failed-to-retrive-cookies`,
@@ -42,39 +55,35 @@ export async function GET(req: Request) {
       _ms__i: cookieValues._ms__i,
       o_bh_h: cookieValues.o_bh_h,
     },
+    redirectOnAuthError: false,
   });
 
-  for (const name of cookieNames) {
-    await deleteCookie(name);
-  }
-
   if (!res.success) {
-    return NextResponse.redirect(
-      new URL(`${process.env.CLIENT_BASE}/auth/error?message=server-error`),
+    return redirectWithClearedOAuthCookies(
+      `${process.env.CLIENT_BASE}/auth/error?message=server-error`,
     );
   }
 
   const { OG_L, T_ls_ } = res.data?.sessionCookies ?? {};
 
-  const cookieMaxAge = 10 * 60 * 1000;
-
   if (!OG_L || !T_ls_) {
-    return NextResponse.redirect(
-      new URL(
-        `${process.env.CLIENT_BASE}/auth/error?message=Faild to Retrive Cookies`,
-      ),
+    return redirectWithClearedOAuthCookies(
+      `${process.env.CLIENT_BASE}/auth/error?message=${encodeURIComponent("Failed to retrieve session cookies")}`,
     );
   }
 
-  Object.entries(res.data?.sessionCookies ?? {}).forEach(
-    async ([name, value]) => {
-      await setCookie(name, value, cookieMaxAge);
-    },
+  const userName = encodeURIComponent(res.data?.user?.name ?? "");
+  const response = redirectWithClearedOAuthCookies(
+    `${process.env.CLIENT_BASE}/auth/success?user=${userName}`,
   );
 
-  return NextResponse.redirect(
-    new URL(
-      `${process.env.CLIENT_BASE}/auth/success?user=${res.data?.user.name}`,
-    ),
-  );
+  for (const [name, value] of Object.entries(res.data?.sessionCookies ?? {})) {
+    response.cookies.set(
+      name,
+      value,
+      cookieOptions(SESSION_COOKIE_MAX_AGE_SECONDS),
+    );
+  }
+
+  return response;
 }

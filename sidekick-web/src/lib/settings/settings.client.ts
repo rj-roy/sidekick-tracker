@@ -12,15 +12,20 @@ type ApiEnvelope<T> = {
 };
 
 const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-  const res = await fetch(path, {
-    credentials: "include",
-    cache: "no-store",
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      credentials: "include",
+      cache: "no-store",
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new Error("Could not connect to the server. Check your connection and try again.");
+  }
 
   const body = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
 

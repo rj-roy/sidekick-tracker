@@ -124,6 +124,8 @@ function filterCutoff(timeline: string | null): number | null {
 export default function TrackMailDashboard() {
   const [emails, setEmails] = useState<TrackedEmail[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -145,27 +147,39 @@ export default function TrackMailDashboard() {
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
+    setFetchError(null);
     fetch("/api/tracking/get", { credentials: "include", cache: "no-store" })
-      .then((r) => r.json())
-      .then((json) => {
-        if (!cancelled && json?.success && Array.isArray(json.data)) {
+      .then(async (r) => {
+        const json = await r.json().catch(() => null);
+        if (!r.ok || !json?.success) {
+          throw new Error(json?.message || "Could not load dashboard activity.");
+        }
+        if (!cancelled && Array.isArray(json.data)) {
           setEmails(json.data);
         }
       })
-      .catch(() => { })
+      .catch((error) => {
+        if (!cancelled) {
+          setFetchError(
+            error instanceof Error && error.message !== "Failed to fetch"
+              ? error.message
+              : "Could not reach the server. Check your connection and try again.",
+          );
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session, reloadTick]);
 
   if (session.isPending) {
     return <Loading />;
   }
 
-  if (!session) {
+  if (!session.data) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <a href="/auth/google/login" className="text-primary underline">
@@ -291,6 +305,22 @@ export default function TrackMailDashboard() {
              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-caption" />
            </div>
         </div>
+
+        {fetchError && (
+          <div
+            role="alert"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-surface px-4 py-3 text-sm text-destructive"
+          >
+            <span>{fetchError}</span>
+            <button
+              type="button"
+              onClick={() => setReloadTick((n) => n + 1)}
+              className="rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {STATS.map((stat) => {

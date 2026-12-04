@@ -1,5 +1,5 @@
-
 import '../../styles/global.css';
+import { useCallback, useEffect, useState } from "react";
 import { AuthApi } from "@/feature/auth/api";
 import MainRoute from "@/components/MainRoute";
 import Header from "@/components/Header";
@@ -12,25 +12,18 @@ function App() {
   const [session, setSession] = useState<SessionState>({ status: "loading" });
   const [view, setView] = useState<"home" | "tracked">("home");
   const [mailData, setMailData] = useState<unknown>(null);
+  const [mailError, setMailError] = useState<string | null>(null);
+  const [mailReloadTick, setMailReloadTick] = useState(0);
 
-  useEffect(() => {
-    const session = async () => {
-      const session = await resolveSession();
-
-      if (!session) {
-        setSession({ status: "unauthenticated" })
-      };
-
-      if (session.status === "unauthenticated") {
-        setSession({ status: "unauthenticated" })
-      };
-
-      setSession(session);
-    };
-
-    session();
+  const loadSession = useCallback(async () => {
+    setSession({ status: "loading" });
+    const resolved = await resolveSession();
+    setSession(resolved ?? { status: "unauthenticated" });
   }, []);
 
+  useEffect(() => {
+    void loadSession();
+  }, [loadSession]);
 
   useEffect(() => {
     if (session.status !== "authenticated") {
@@ -44,6 +37,7 @@ function App() {
     }
 
     let cancelled = false;
+    setMailError(null);
 
     const fetchMail = async () => {
       try {
@@ -52,61 +46,74 @@ function App() {
           setMailData(data);
         }
       } catch (error) {
-        console.error("Failed to fetch tracked mail:", error);
         if (!cancelled) {
           setMailData(null);
+          setMailError(
+            error instanceof Error && error.message !== "Failed to fetch"
+              ? error.message
+              : "Could not load tracked emails. Check your connection and try again.",
+          );
         }
       }
     };
 
-    fetchMail();
+    void fetchMail();
 
     return () => {
       cancelled = true;
     };
-  }, [view, session]);
+  }, [view, session, mailReloadTick]);
 
   const handleSignIn = async () => {
-    await AuthApi.login()
+    await AuthApi.login();
   };
 
   const handleLogOut = async () => {
     try {
       await apiClient.post("/api/auth/logout");
-    } catch (error) {
-      console.error("Failed to log out:", error);
+    } catch {
+      // Clear local popup state even if the network request fails.
     }
     setSession({ status: "unauthenticated" });
     setView("home");
   };
 
   if (view === "tracked" && session.status === "authenticated") {
-    return <TrackedMailsView onBack={() => setView("home")} mailData={mailData} />;
+    return (
+      <TrackedMailsView
+        onBack={() => setView("home")}
+        mailData={mailData}
+        mailError={mailError}
+        onRetry={() => setMailReloadTick((n) => n + 1)}
+      />
+    );
   }
 
   return (
-    <>
-      <div className="w-[360px] bg-background text-foreground">
-        <Header showSettings={session.status === "authenticated"} onHome={() => setView("home")}>
-          {
-            session.status === 'authenticated' ?
-              <button onClick={() => setView("tracked")} className="rounded-md px-2 py-1 text-[10px] font-medium text-link hover:bg-muted hover:underline">
-                Tracked Mails
-              </button>
-              :               <button
-                className="text-link font-semibold hover:underline"
-                onClick={() => handleSignIn()}>
-                Sign In
-              </button>
-          }
-        </Header>
+    <div className="w-[360px] bg-background text-foreground">
+      <Header showSettings={session.status === "authenticated"} onHome={() => setView("home")}>
+        {session.status === "authenticated" ? (
+          <button onClick={() => setView("tracked")} className="rounded-md px-2 py-1 text-[10px] font-medium text-link hover:bg-muted hover:underline">
+            Tracked Mails
+          </button>
+        ) : session.status === "unauthenticated" ? (
+          <button
+            className="text-link font-semibold hover:underline"
+            onClick={() => handleSignIn()}>
+            Sign In
+          </button>
+        ) : null}
+      </Header>
 
-        <main>
-          <MainRoute session={session} handleSignIn={handleSignIn} handleLogOut={handleLogOut} />
-        </main>
-
-      </div>
-    </>
+      <main>
+        <MainRoute
+          session={session}
+          handleSignIn={handleSignIn}
+          handleLogOut={handleLogOut}
+          onRetrySession={() => void loadSession()}
+        />
+      </main>
+    </div>
   );
 }
 

@@ -61,6 +61,8 @@ export default function AllEmailsPage() {
   const session = useSession();
   const [emails, setEmails] = useState<TrackedEmail[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -69,21 +71,33 @@ export default function AllEmailsPage() {
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
+    setFetchError(null);
     fetch("/api/tracking/get", { credentials: "include", cache: "no-store" })
-      .then((r) => r.json())
-      .then((json) => {
-        if (!cancelled && json?.success && Array.isArray(json.data)) {
+      .then(async (r) => {
+        const json = await r.json().catch(() => null);
+        if (!r.ok || !json?.success) {
+          throw new Error(json?.message || "Could not load tracked emails.");
+        }
+        if (!cancelled && Array.isArray(json.data)) {
           setEmails(json.data);
         }
       })
-      .catch(() => { })
+      .catch((error) => {
+        if (!cancelled) {
+          setFetchError(
+            error instanceof Error && error.message !== "Failed to fetch"
+              ? error.message
+              : "Could not reach the server. Check your connection and try again.",
+          );
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session, reloadTick]);
 
   const deleteTrackedEmail = async (id: string, subject: string) => {
     const confirmed = window.confirm(
@@ -121,9 +135,9 @@ export default function AllEmailsPage() {
   if (!session.data) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <Link href="/auth/google/login" className="text-primary underline">
+        <a href="/auth/google/login" className="text-primary underline">
           Sign in to view emails
-        </Link>
+        </a>
       </div>
     );
   }
@@ -171,6 +185,21 @@ export default function AllEmailsPage() {
         </div>
 
         <div className="rounded-md border border-border bg-surface p-4 sm:p-6">
+          {fetchError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-muted px-3 py-2 text-sm text-destructive"
+            >
+              <span>{fetchError}</span>
+              <button
+                type="button"
+                onClick={() => setReloadTick((n) => n + 1)}
+                className="rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground hover:bg-background"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {deleteError && (
             <p
               role="alert"

@@ -6,7 +6,8 @@ export interface SessionRes {
 export type SessionState = |
 { status: "loading" } |
 { status: "authenticated"; user: User } |
-{ status: "unauthenticated"; };
+{ status: "unauthenticated" } |
+{ status: "error"; message: string };
 
 export interface User {
   id: string;
