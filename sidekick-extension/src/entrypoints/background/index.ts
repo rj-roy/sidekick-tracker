@@ -1,4 +1,4 @@
-import { API_BASE_URL, EMAIL_SENT, GET_COMPOSE_STATE, isGmailUrl, OPEN_SIGN_IN_MESSAGE, TRACK_EMAIL } from "@/shared/constants/api";
+import { API_BASE_URL, EMAIL_SENT, GET_COMPOSE_STATE, isGmailUrl, OPEN_SIGN_IN_MESSAGE, SET_SENT_VIEW, TRACK_EMAIL } from "@/shared/constants/api";
 import { apiClientError } from "@/shared/utils/apiClientError";
 import type { ComposeState } from "@/feature/email-tracking/TrackingTypes";
 import { askContentScript } from "@/shared/utils/message/tab-message";
@@ -7,6 +7,8 @@ import { MailApi } from "@/feature/email-tracking/trackingApi";
 import { updateDraftStatus } from "@/shared/utils/syncStore";
 import { injectIntoOpenGmailTabs } from "@/shared/utils/message/contentScript";
 import { alreadySent, inFlightSends, sessionKey } from "@/feature/email-tracking/content/sendState";
+import { disableSentViewBlock, enableSentViewBlock, syncSelfTokenBlockRules } from "@/shared/utils/sentViewBlocker";
+import { addSelfToken, getSelfTokens, SELF_TOKENS_STORAGE_KEY } from "@/shared/utils/selfTokens";
 
 export default defineBackground(() => {
   browser.storage.session.setAccessLevel({
@@ -14,9 +16,33 @@ export default defineBackground(() => {
   });
 
   void injectIntoOpenGmailTabs();
+  void getSelfTokens().then(syncSelfTokenBlockRules);
 
-  browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  browser.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes[SELF_TOKENS_STORAGE_KEY]) {
+      const next = changes[SELF_TOKENS_STORAGE_KEY].newValue;
+      if (Array.isArray(next)) {
+        void syncSelfTokenBlockRules(next.filter((t): t is string => typeof t === "string"));
+      }
+    }
+  });
+
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void disableSentViewBlock(tabId);
+  });
+
+  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message?.type) {
+      case SET_SENT_VIEW: {
+        const tabId = sender.tab?.id;
+        if (tabId !== undefined) {
+          void (message.active
+            ? enableSentViewBlock(tabId)
+            : disableSentViewBlock(tabId));
+        }
+        return sendResponse({ ok: true });
+      }
+
       case OPEN_SIGN_IN_MESSAGE:
         browser.tabs.create({
           url: `${API_BASE_URL}/auth/google/login`,
@@ -77,6 +103,8 @@ export default defineBackground(() => {
           inFlightSends.add(trackingToken);
 
           try {
+            const selfTokens = await addSelfToken(trackingToken);
+            await syncSelfTokenBlockRules(selfTokens);
             await updateDraftStatus(trackingToken, "sent");
             await MailApi.markSent({
               trackingToken,
